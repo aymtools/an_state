@@ -24,6 +24,15 @@ RStateOf<RState<T>> stateOfMutableComputation<T>(RStateComputer<T> computer,
     (cancellable) =>
         RState(computer: computer, equals: equals, cancellable: cancellable);
 
+/// 通过计算器闭包创建一个可变响应式状态 [RState] 的工厂函数。
+///
+/// [computer] 提供初始值的计算逻辑闭包。
+/// [equals] 可选的状态值相等性比较器。
+/// [debugLabel] 可选的调试标签。
+RStateOf<RState<T>> stateOfMutableComputed<T>(RStateComputer<T> computer,
+        {RStateEquality<T>? equals, String? debugLabel}) =>
+    stateOfMutableComputation(computer, equals: equals, debugLabel: debugLabel);
+
 /// 创建一个计算状态 [ComputedState] 的工厂函数。
 ///
 /// [computer] 定义计算逻辑，会自动追踪并收集依赖。
@@ -33,6 +42,15 @@ RStateOf<ComputedState<T>> stateOfComputation<T>(RStateComputer<T> computer,
         {RStateEquality<T>? equals, String? debugLabel}) =>
     (cancellable) => ComputedState(
         computer: computer, equals: equals, cancellable: cancellable);
+
+/// 创建一个计算状态 [ComputedState] 的工厂函数。
+///
+/// [computer] 定义计算逻辑，会自动追踪并收集依赖。
+/// [equals] 可选的状态值相等性比较器。
+/// [debugLabel] 可选的调试标签。
+RStateOf<ComputedState<T>> stateOfComputed<T>(RStateComputer<T> computer,
+        {RStateEquality<T>? equals, String? debugLabel}) =>
+    stateOfComputation(computer, equals: equals, debugLabel: debugLabel);
 
 /// 为任意类型 [T] 提供转换为响应式状态工厂的便捷扩展。
 extension AnyAsStateExt<T> on T {
