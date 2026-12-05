@@ -52,8 +52,7 @@ void main() {
               body: Builder(
                 builder: (context) {
                   buildCount++;
-                  final computer = valueNotifierComputation(notifier);
-                  final reactive = context.rememberState(stateOfComputation(() => computer()));
+                  final reactive = context.rememberState(notifier.asStateOf);
                   return Text('Value: ${reactive.value}');
                 },
               ),
@@ -239,6 +238,59 @@ void main() {
       // Dispose widget tree
       await tester.pumpWidget(const SizedBox());
       expect(onDisposeCalled, isTrue);
+    });
+
+    testWidgets('rememberState and listenReactiveStates respect key parameter',
+        (WidgetTester tester) async {
+      final cancellable = Cancellable();
+      final stateA = RState<int>(initialValue: 1, cancellable: cancellable);
+      final stateB = RState<int>(initialValue: 100, cancellable: cancellable);
+      final useB = ValueNotifier<bool>(false);
+      late RState<int> remembered;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LifecycleScopeOwner(
+            scope: 'test',
+            child: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: useB,
+                builder: (context, isB, _) {
+                  final active = isB ? stateB : stateA;
+                  remembered = context.rememberState(
+                    (isB ? 20 : 10).asStateOf,
+                    key: isB,
+                  );
+                  context.listenReactiveStates(() {
+                    active.value;
+                  }, key: active);
+                  return Text('R:${remembered.value}-L:${active.value}');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('R:10-L:1'), findsOneWidget);
+
+      stateA.value = 2;
+      await tester.pump();
+      expect(find.text('R:10-L:2'), findsOneWidget);
+
+      useB.value = true;
+      await tester.pump();
+      expect(find.text('R:20-L:100'), findsOneWidget);
+
+      stateA.value = 3;
+      await tester.pump();
+      expect(find.text('R:20-L:100'), findsOneWidget);
+
+      stateB.value = 200;
+      await tester.pump();
+      expect(find.text('R:20-L:200'), findsOneWidget);
+
+      cancellable.cancel();
     });
   });
 }

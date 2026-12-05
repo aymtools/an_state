@@ -3,11 +3,11 @@ import 'package:an_reactive_state/an_reactive_state.dart';
 import 'package:an_state/src/as_state_of.dart';
 import 'package:an_state/src/tools.dart';
 
-/// 针对 [RState<AsyncData<T>>] 类型的响应式异步数据状态扩展。
+/// 针对 [BaseState<AsyncData<T>>] 类型的只读响应式异步数据状态扩展。
 ///
-/// 提供了对异步数据状态 [AsyncData] 的便捷查询 getters（如判断加载状态、提取数据或错误）
-/// 以及快速进行状态变更与流转的方法（如 [toLoading]、[toData]、[toDataLoading] 等）。
-extension AsyncDataStateExt<T> on RState<AsyncData<T>> {
+/// 适用于 [RState<AsyncData<T>>]、[ComputedState<AsyncData<T>>]（如 `stateOfAsyncData`）
+/// 以及 [RefreshableState<T>] 等所有承载 [AsyncData] 的响应式状态。
+extension BaseAsyncDataStateExt<T> on BaseState<AsyncData<T>> {
   /// 当前状态是否处于加载中。
   ///
   /// 包括首次加载 [AsyncDataLoading] 以及带有旧数据的重新加载 [AsyncDataDataLoading]。
@@ -42,7 +42,13 @@ extension AsyncDataStateExt<T> on RState<AsyncData<T>> {
 
   /// 获取当前状态中的错误堆栈信息（若有）。
   StackTrace? get stackTrace => value.stackTrace;
+}
 
+/// 针对 [RState<AsyncData<T>>] 类型的可变响应式异步数据状态扩展。
+///
+/// 提供了快速进行 [AsyncData] 状态变更与流转的方法（如 [toLoading]、[toData]、[toDataLoading] 等）；
+/// 只读查询属性由 [BaseAsyncDataStateExt] 提供。
+extension AsyncDataStateExt<T> on RState<AsyncData<T>> {
   /// 将当前状态重置为纯加载中状态 [AsyncData.loading]。
   ///
   /// 这会清空之前可能存在的任何缓存数据。
@@ -113,9 +119,3 @@ extension AsyncDataAsStateExt<T> on T {
 /// 创建一个初始状态为纯加载中 [AsyncData.loading] 的 [AsyncData] 响应式状态工厂。
 RStateOf<RState<AsyncData<T>>> stateOfAsyncDataLoading<T>() =>
     AsyncData<T>.loading().asStateOf;
-
-/// 创建一个初始状态为包含数据 [value] 的 [AsyncData] 响应式状态工厂。
-///
-/// [value] 初始成功数据值。
-RStateOf<RState<AsyncData<T>>> stateOfAsyncData<T>(T value) =>
-    AsyncData<T>(value).asStateOf;

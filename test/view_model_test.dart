@@ -8,7 +8,7 @@ import 'package:anlifecycle/anlifecycle.dart';
 class CounterViewModel extends ViewModel {
   /// 可变状态：计数器
   late final count = stateOf(0.asStateOf);
-  
+
   /// 计算状态：计数器的两倍
   late final doubleCount = stateOf(stateOfComputation(() => count.value * 2));
 

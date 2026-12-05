@@ -1,6 +1,7 @@
 import 'package:an_lifecycle_cancellable/an_lifecycle_cancellable.dart';
 import 'package:an_reactive_state/an_reactive_state.dart';
 import 'package:an_state/src/tools.dart';
+import 'package:cancellable/cancellable.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 
@@ -134,84 +135,6 @@ RStateOf<RState<T?>> nullAsStateOf<T>() => stateOfValue<T?>(null);
 /// 创建一个初始值为 `null` 的可空状态工厂 [RStateOf<RState<T?>>]。
 RStateOf<RState<T?>> stateOfNull<T>() => stateOfValue<T?>(null);
 
-/// 为 [bool] 类型提供转换为响应式状态工厂的便捷扩展。
-extension BoolAsStateExt on bool {
-  /// 将当前布尔值转换为可变状态工厂 [RStateOf<RState<bool>>]。
-  RStateOf<RState<bool>> get asStateOf => stateOfValue<bool>(this);
-
-  /// 将当前布尔值转换为可变可空状态工厂 [RStateOf<RState<bool?>>]。
-  RStateOf<RState<bool?>> get asStateOfNullable => stateOfValue<bool?>(this);
-}
-
-/// 为 [int] 类型提供转换为响应式状态工厂的便捷扩展。
-extension IntAsStateExt on int {
-  /// 将当前整数值转换为可变状态工厂 [RStateOf<RState<int>>]。
-  RStateOf<RState<int>> get asStateOf => stateOfValue<int>(this);
-
-  /// 将当前整数值转换为可变可空状态工厂 [RStateOf<RState<int?>>]。
-  RStateOf<RState<int?>> get asStateOfNullable => stateOfValue<int?>(this);
-}
-
-/// 为 [double] 类型提供转换为响应式状态工厂的便捷扩展。
-extension DoubleAsStateExt on double {
-  /// 将当前双精度浮点数值转换为可变状态工厂 [RStateOf<RState<double?>>]。
-  RStateOf<RState<double?>> get asStateOf => stateOfValue<double?>(this);
-
-  /// 将当前双精度浮点数值转换为可变可空状态工厂 [RStateOf<RState<double?>>]。
-  RStateOf<RState<double?>> get asStateOfNullable =>
-      stateOfValue<double?>(this);
-}
-
-/// 为 [num] 类型提供转换为响应式状态工厂的便捷扩展。
-extension NumAsStateExt on num {
-  /// 将当前数值转换为可变状态工厂 [RStateOf<RState<num>>]。
-  RStateOf<RState<num>> get asStateOf => stateOfValue<num>(this);
-
-  /// 将当前数值转换为可变可空状态工厂 [RStateOf<RState<num?>>]。
-  RStateOf<RState<num?>> get asStateOfNullable => stateOfValue<num?>(this);
-}
-
-/// 为 [String] 类型提供转换为响应式状态工厂的便捷扩展。
-extension StringAsStateExt on String {
-  /// 将当前字符串转换为可变状态工厂 [RStateOf<RState<String>>]。
-  RStateOf<RState<String>> get asStateOf => stateOfValue<String>(this);
-
-  /// 将当前字符串转换为可变可空状态工厂 [RStateOf<RState<String?>>]。
-  RStateOf<RState<String?>> get asStateOfNullable =>
-      stateOfValue<String?>(this);
-}
-
-/// 为 [DateTime] 类型提供转换为响应式状态工厂的便捷扩展。
-extension DateTimeAsStateExt on DateTime {
-  /// 将当前日期时间对象转换为可变状态工厂 [RStateOf<RState<DateTime>>]。
-  RStateOf<RState<DateTime>> get asStateOf => stateOfValue<DateTime>(this);
-
-  /// 将当前日期时间对象转换为可变可空状态工厂 [RStateOf<RState<DateTime?>>]。
-  RStateOf<RState<DateTime?>> get asStateOfNullable =>
-      stateOfValue<DateTime?>(this);
-}
-
-/// 为 [Duration] 类型提供转换为响应式状态工厂的便捷扩展。
-extension DurationAsStateExt on Duration {
-  /// 将当前时间间隔对象转换为可变状态工厂 [RStateOf<RState<Duration>>]。
-  RStateOf<RState<Duration>> get asStateOf => stateOfValue<Duration>(this);
-
-  /// 将当前时间间隔对象转换为可变可空状态工厂 [RStateOf<RState<Duration?>>]。
-  RStateOf<RState<Duration?>> get asStateOfNullable =>
-      stateOfValue<Duration?>(this);
-}
-
-/// 为 [MapEntry] 类型提供转换为响应式状态工厂的便捷扩展。
-extension MapEntryAsStateExt<K, V> on MapEntry<K, V> {
-  /// 将当前键值对条目转换为可变状态工厂 [RStateOf<RState<MapEntry<K, V>>>]。
-  RStateOf<RState<MapEntry<K, V>>> get asStateOf =>
-      stateOfValue<MapEntry<K, V>>(this);
-
-  /// 将当前键值对条目转换为可变可空状态工厂 [RStateOf<RState<MapEntry<K, V>?>>]。
-  RStateOf<RState<MapEntry<K, V>?>> get asStateOfNullable =>
-      stateOfValue<MapEntry<K, V>?>(this);
-}
-
 /// 为 [ValueNotifier] 提供转换为响应式状态工厂的便捷扩展。
 extension ValueNotifierAsStateExt<T> on ValueNotifier<T> {
   /// 将 [ValueNotifier] 转换为只读的计算状态工厂，并在其值改变时自动刷新状态。
@@ -228,7 +151,7 @@ extension ValueNotifierAsStateExt<T> on ValueNotifier<T> {
   RStateOf<RState<T>> get asStateOfMutable => (cancellable) {
         final state = RState<T>(initialValue: value, cancellable: cancellable);
         addCListener(cancellable, () {
-          state.refresh();
+          state.value = value;
         });
         // effect(() {
         //   final v = state.value;
@@ -236,4 +159,35 @@ extension ValueNotifierAsStateExt<T> on ValueNotifier<T> {
         // }, cancellable: cancellable);
         return state;
       };
+}
+
+/// 将 [ChangeNotifier] 转换为只读的计算状态工厂 [RStateOf<ComputedState<T>>]。
+///
+/// 当 [changeNotifier] 发出通知时，会自动触发计算状态刷新，并在宿主生命周期结束时自动取消监听。
+/// [changeNotifier] 要监听的 [ChangeNotifier] 实例。
+/// [computer] 从 [changeNotifier] 中提取或计算目标状态值的函数。
+/// [equals] 可选的状态值相等性比较器。
+/// [cancellable] 可选的额外取消句柄，用于控制监听何时提前取消。
+/// [debugLabel] 可选的调试标签。
+RStateOf<ComputedState<T>> stateOfChangeNotifier<T, CN extends ChangeNotifier>(
+  CN changeNotifier,
+  T Function(CN) computer, {
+  RStateEquality<T>? equals,
+  Cancellable? cancellable,
+  String? debugLabel,
+}) {
+  return (hostCancellable) {
+    final state = ComputedState<T>(
+      computer: () => computer(changeNotifier),
+      equals: equals,
+      cancellable: hostCancellable,
+    );
+    final can = state.disposable.makeCancellable(father: cancellable);
+    if (can.isAvailable) {
+      changeNotifier.addCListener(can, () {
+        state.refresh();
+      });
+    }
+    return state;
+  };
 }

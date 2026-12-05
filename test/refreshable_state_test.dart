@@ -155,7 +155,8 @@ void main() {
     });
 
     // 验证 reloadData 在无旧数据与有旧数据时的状态表现
-    test('reloadData when initial state is empty vs when state has data', () async {
+    test('reloadData when initial state is empty vs when state has data',
+        () async {
       final completer1 = Completer<int>();
       final state = RefreshableState<int>(
         autoLoad: null,
@@ -228,15 +229,18 @@ void main() {
     // 验证 RefreshablePagerState 支持 autoLoad 自动初始化分页数据
     test('RefreshablePagerState autoLoad true triggers reloadData', () async {
       final completer = Completer<KPage<String, int>>();
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: true,
         pageLoader: (can, key) => completer.future,
       );
 
       expect(pagerState.isLoading, isTrue);
       completer.complete(
-        KPage(data: ['auto_item'], hasPrevious: false, hasNext: true, nextPageKey: 1),
+        KPage(
+            data: ['auto_item'],
+            hasPrevious: false,
+            hasNext: true,
+            nextPageKey: 1),
       );
 
       await Future.microtask(() {});
@@ -260,7 +264,7 @@ void main() {
       expect(pagerState1.value, AsyncData<List<String>>.loading());
 
       final firstPage = KPage(
-          data: ['item1', 'item2'],
+          data: const ['item1', 'item2'],
           hasPrevious: false,
           hasNext: true,
           nextPageKey: 1);
@@ -271,14 +275,66 @@ void main() {
             data: ['a'], hasPrevious: false, hasNext: true, nextPageKey: 2),
         first: firstPage,
       );
-      expect(pagerState2.pages, isEmpty);
+      expect(pagerState2.pages, [firstPage]);
       expect(pagerState2.data, ['item1', 'item2']);
+    });
+
+    // 验证指定 first 后直接调用 loadNextPage 时使用首页的 nextPageKey，且不污染或受限于不可变列表
+    test(
+        'loadNextPage after first page uses nextPageKey and keeps pages immutable',
+        () async {
+      final firstPage = KPage(
+          data: List<String>.unmodifiable(['item1', 'item2']),
+          hasPrevious: false,
+          hasNext: true,
+          nextPageKey: 1);
+      int? requestedKey;
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
+        autoLoad: null,
+        first: firstPage,
+        pageLoader: (_, key) async {
+          requestedKey = key;
+          return KPage(
+              data: List<String>.unmodifiable(['item3']),
+              hasPrevious: true,
+              hasNext: false,
+              nextPageKey: 2);
+        },
+      );
+
+      await pagerState.loadNextPage();
+
+      expect(requestedKey, 1);
+      expect(pagerState.pages.length, 2);
+      expect(firstPage.data, ['item1', 'item2']);
+      expect(pagerState.data, ['item1', 'item2', 'item3']);
+    });
+
+    // 验证状态已取消时，autoLoad 微任务和手动刷新不会再触发 loader
+    test('cancelled RefreshableState skips microtask autoLoad and refresh',
+        () async {
+      int callCount = 0;
+      final cancellable = Cancellable();
+      final state = RefreshableState<int>(
+        cancellable: cancellable,
+        autoLoad: true,
+        reloader: (_) async {
+          callCount++;
+          return 1;
+        },
+      );
+      cancellable.cancel();
+
+      await Future.microtask(() {});
+      await state.refreshData();
+      await state.reloadData();
+
+      expect(callCount, 0);
     });
 
     // 验证分页刷新成功加载第一页并填充 pages 列表
     test('refreshData loads first page and populates pages', () async {
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (can, key) async {
           expect(key, isNull);
@@ -299,8 +355,7 @@ void main() {
 
     // 验证 loadNextPage 成功加载下一页并追加到数据列表
     test('loadNextPage appends new page data', () async {
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (can, key) async {
           if (key == null) {
@@ -328,10 +383,10 @@ void main() {
       expect(pagerState.data, ['p1_1', 'p1_2', 'p2_1', 'p2_2']);
     });
 
-    // 验证 loadNextPage 发生异常时的错误处理逻辑
-    test('loadNextPage error handling', () async {
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+    // 验证 loadNextPage 发生异常时统一转为 AsyncData 错误状态，不向外抛异常
+    test('loadNextPage error handling transitions to AsyncData error',
+        () async {
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (can, key) async {
           if (key == null) {
@@ -348,20 +403,29 @@ void main() {
       await pagerState.refreshData();
       expect(pagerState.data, ['p1']);
 
-      expect(
-        () async => await pagerState.loadNextPage(),
-        throwsA(isA<Exception>()),
-      );
+      await pagerState.loadNextPage();
 
+      expect(pagerState.hasData, isTrue);
+      expect(pagerState.isError, isTrue);
       expect(pagerState.data, ['p1']);
+      expect(pagerState.error, isA<Exception>());
       expect(pagerState.pages.length, 1);
+
+      // 空状态直接调用 loadNextPage 失败时转为纯错误状态
+      final emptyPager = RefreshablePagerState<String, int, KPage<String, int>>(
+        autoLoad: null,
+        pageLoader: (_, __) async => throw Exception('First page failed'),
+      );
+      await emptyPager.loadNextPage();
+      expect(emptyPager.hasData, isFalse);
+      expect(emptyPager.isError, isTrue);
+      expect(emptyPager.error, isA<Exception>());
     });
 
     // 验证 reloadData 重新加载首页并清空历史 pages
     test('reloadData reloads first page and clears previous pages', () async {
       int fetchCount = 0;
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (can, key) async {
           fetchCount++;
@@ -393,8 +457,7 @@ void main() {
 
     // 验证分页 refreshData 异常时的错误处理
     test('refreshData error state in pager', () async {
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (_, __) async => throw Exception('Pager refresh error'),
       );
@@ -407,10 +470,10 @@ void main() {
     });
 
     // 验证分页 reloadData 异常时保留旧数据并设为 dataError
-    test('reloadData error state in pager preserves data in dataError', () async {
+    test('reloadData error state in pager preserves data in dataError',
+        () async {
       int count = 0;
-      final pagerState =
-          RefreshablePagerState<String, int, KPage<String, int>>(
+      final pagerState = RefreshablePagerState<String, int, KPage<String, int>>(
         autoLoad: null,
         pageLoader: (_, __) async {
           count++;
@@ -438,7 +501,9 @@ void main() {
 
   group('stateOfRefreshable and stateOfRefreshablePager factories', () {
     // 验证 stateOfRefreshable 工厂函数能够正确创建 RefreshableState 实例并工作
-    test('stateOfRefreshable creates and initializes RefreshableState correctly', () async {
+    test(
+        'stateOfRefreshable creates and initializes RefreshableState correctly',
+        () async {
       final stateFactory = stateOfRefreshable<int>(
         (c) async => 999,
         initialValue: 100,
@@ -457,9 +522,32 @@ void main() {
       cancellable.cancel();
     });
 
+    // 验证 initialAllowNull 控制可空泛型下 initialValue 为 null 时的初始状态
+    test('RefreshableState initialAllowNull handles nullable initialValue', () {
+      final loadingByDefault = RefreshableState<String?>(
+        autoLoad: null,
+        reloader: (_) async => 'loaded',
+      );
+      expect(loadingByDefault.isLoading, isTrue);
+      expect(loadingByDefault.hasData, isFalse);
+
+      final dataNullAllowed = stateOfRefreshable<String?>(
+        (_) async => 'loaded',
+        initialValue: null,
+        initialAllowNull: true,
+        autoLoad: null,
+      )(Cancellable());
+      expect(dataNullAllowed.isLoading, isFalse);
+      expect(dataNullAllowed.hasData, isTrue);
+      expect(dataNullAllowed.data, isNull);
+    });
+
     // 验证 stateOfRefreshablePager 工厂函数能够正确创建 RefreshablePagerState 实例并工作
-    test('stateOfRefreshablePager creates and initializes RefreshablePagerState correctly', () async {
-      final pagerFactory = stateOfRefreshablePager<String, int, KPage<String, int>>(
+    test(
+        'stateOfRefreshablePager creates and initializes RefreshablePagerState correctly',
+        () async {
+      final pagerFactory =
+          stateOfRefreshablePager<String, int, KPage<String, int>>(
         (c, key) async {
           return KPage(
               data: ['test_1', 'test_2'],
@@ -476,6 +564,74 @@ void main() {
       await pagerState.refreshData();
       expect(pagerState.data, ['test_1', 'test_2']);
       expect(pagerState.pages.length, 1);
+
+      cancellable.cancel();
+    });
+
+    // 验证 autoRefreshEffect 首次返回 true 时不会与 autoLoad 默认微任务产生重复加载
+    test(
+        'stateOfRefreshable autoRefreshEffect avoids duplicate load with autoLoad',
+        () async {
+      final cancellable = Cancellable();
+      final query =
+          RState<String>(initialValue: 'init', cancellable: cancellable);
+      int loadCount = 0;
+
+      final state = stateOfRefreshable<String>(
+        (c) async {
+          loadCount++;
+          return 'res:${query.value}';
+        },
+        autoRefreshEffect: () => query.value.isNotEmpty,
+      )(cancellable);
+
+      await Future.microtask(() {});
+      await Future.delayed(Duration.zero);
+
+      expect(loadCount, 1);
+      expect(state.data, 'res:init');
+
+      query.value = 'next';
+      await Future.delayed(Duration.zero);
+
+      expect(loadCount, 2);
+      expect(state.data, 'res:next');
+
+      cancellable.cancel();
+    });
+
+    // 验证 autoReloadEffect 首次返回 false 时仍正常执行 autoLoad，并在条件满足时重触发
+    test(
+        'stateOfRefreshablePager autoReloadEffect triggers on dependency change',
+        () async {
+      final cancellable = Cancellable();
+      final filter = RState<String>(initialValue: '', cancellable: cancellable);
+      int loadCount = 0;
+
+      final pager = stateOfRefreshablePager<String, int, KPage<String, int>>(
+        (c, key) async {
+          loadCount++;
+          return KPage(
+            data: ['item:${filter.value}'],
+            hasPrevious: false,
+            hasNext: false,
+            nextPageKey: 1,
+          );
+        },
+        autoReloadEffect: () => filter.value.isNotEmpty,
+      )(cancellable);
+
+      await Future.microtask(() {});
+      await Future.delayed(Duration.zero);
+
+      expect(loadCount, 1);
+      expect(pager.data, ['item:']);
+
+      filter.value = 'abc';
+      await Future.delayed(Duration.zero);
+
+      expect(loadCount, 2);
+      expect(pager.data, ['item:abc']);
 
       cancellable.cancel();
     });

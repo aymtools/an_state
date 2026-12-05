@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:an_lifecycle_cancellable/an_lifecycle_cancellable.dart';
 import 'package:an_reactive_state/an_reactive_state.dart';
 import 'package:an_state/src/tools.dart';
 import 'package:anlifecycle/anlifecycle.dart';
@@ -23,12 +24,14 @@ extension RememberStateExt on BuildContext {
   /// [onDispose] 可选的状态销毁逻辑回调，在组件销毁释放状态时触发。
   /// [debugLabel] 可选的调试标签。
   /// [listen] 是否在状态发生变化时自动触发当前 Widget 重新构建，默认为 `true`。
+  /// [key] 可选的状态缓存键，当 `key` 发生变化时会重新创建状态。
   S rememberState<S extends BaseState>(
     RStateOf<S> stateOf, {
     void Function(S, Lifecycle, Cancellable)? onCreate,
     FutureOr<void> Function(S)? onDispose,
     String? debugLabel,
     bool listen = true,
+    Object? key,
   }) {
     final handleCreate = switch ((listen, onCreate)) {
       (true, null) => onCreateListen,
@@ -43,7 +46,7 @@ extension RememberStateExt on BuildContext {
       factory3: (l, c) => stateOf(c),
       onCreate: handleCreate,
       onDispose: onDispose,
-      key: 'rememberState',
+      key: key == null ? 'rememberState' : FlexibleKey('rememberState', key),
     );
   }
 
@@ -59,7 +62,7 @@ extension RememberStateExt on BuildContext {
     return remember<BaseState<T>>(
       factory: () => state,
       onCreate: onCreateListen,
-      key: 'listenReactiveState',
+      key: FlexibleKey('listenReactiveState', state),
     ).value;
   }
 
@@ -67,16 +70,33 @@ extension RememberStateExt on BuildContext {
   ///
   /// 在 [computer] 闭包内访问的所有响应式状态都会被自动收集依赖。
   /// 只要其中任意一个状态发生变化，就会自动触发当前 Widget 重新构建。
-  void listenReactiveStates(RStateComputer<void> computer) {
+  ///
+  /// 注意：内部 `effect` 仅在首次注册或 [key] 发生变化时创建；若 [computer] 捕获了会随 `build`
+  /// 变化的局部变量或 Widget 参数，请配合 [key] 参数使用以确保监听逻辑随之重建。
+  /// [key] 可选的监听键，当 `key` 发生变化时会重新注册监听逻辑。
+  void listenReactiveStates(
+    RStateComputer<void> computer, {
+    Object? key,
+  }) {
+    if (this is! Element) return;
     remember<Object>(
       factory3: (_, cancellable) {
-        final rElement = WeakReference(this as Element);
+        bool isFirst = true;
+        final listener =
+            safeMarkNeedsBuildVoidListener(this, cancellable: cancellable);
         effect(() {
-          elementSafeMarkNeedsBuild(rElement, cancellable: cancellable);
+          if (isFirst) {
+            isFirst = false;
+          } else {
+            listener();
+          }
           computer();
         }, cancellable: cancellable);
         return const Object();
       },
+      key: key == null
+          ? 'listenReactiveStates'
+          : FlexibleKey('listenReactiveStates', key),
     );
   }
 }

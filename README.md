@@ -230,15 +230,13 @@ class CounterControllerViewModel extends ViewModel {
 
 ### Initializers & Extension Getters
 
-- `.asStateOf`: Extension getter on `Object`, `List`, `Set`, `Map`, `bool`, `int`, `double`, `num`, `String`, `DateTime`, `Duration`, `MapEntry`, and `ValueNotifier` to convert values into `RStateOf<RState<T>>` mutable state factories (e.g. `"Guest".asStateOf`, `0.asStateOf`).
+- `.asStateOf`: Extension getter on any value (`T`), `List`, `Set`, `Map`, and `ValueNotifier` to convert values into `RStateOf<RState<T>>` (or `RStateOf<ComputedState<T>>` for `ValueNotifier`) state factories (e.g. `"Guest".asStateOf`, `0.asStateOf`).
 - `.asStateOfNullable`: Extension getter to convert values into nullable mutable state factories `RStateOf<RState<T?>>` (e.g. `"Guest".asStateOfNullable`).
 - `.asStateOfMutable`: Extension getter on `ValueNotifier` to convert into a mutable state factory `RStateOf<RState<T>>`.
 - `.asStateOfAsyncData`: Extension getter on value `T` to wrap into `RStateOf<RState<AsyncData<T>>>`.
-- `stateOfAsyncDataLoading<T>()` / `stateOfAsyncData<T>(value)`: Helper initializers for `AsyncData<T>` state factories.
+- `stateOfAsyncDataLoading<T>()`: Helper initializer for loading `AsyncData<T>` state factories.
 - `nullAsStateOf<T>()` / `stateOfNull<T>()`: Helper initializers for creating a `null` value mutable state factory `RStateOf<RState<T?>>`.
 - `stateOfList()` / `stateOfMap()` / `stateOfSet()`: Dedicated collection state factory helpers.
-- `.asStateComputation`: Extension getter to convert values directly into `RStateComputer<T>` (`T Function()`).
-- `.asNullableStateComputation`: Extension getter for nullable value initializers into `RStateComputer<T?>`.
 
 ### Top-level Factory Functions
 
@@ -250,23 +248,24 @@ class CounterControllerViewModel extends ViewModel {
 
 ### Bridge Tools
 
-- `valueNotifierComputation(notifier)` (or `notifier.asStateOf`): Converts a `ValueNotifier` into a reactive state source.
-- `changeNotifierComputation(changeNotifier: notifier, computer: (cn) => cn.value)`: Converts any `ChangeNotifier` into a reactive state source.
-- `asyncComputation(...)`: Converts a `Future` or `Stream` into a reactive computer.
-- `asyncDataComputation(...)`: Converts a `Future` or `Stream` into a reactive `AsyncData<T>` computer.
+- `notifier.asStateOf` / `notifier.asStateOfMutable`: Converts a `ValueNotifier` into a reactive state source.
+- `stateOfChangeNotifier(notifier, (cn) => cn.value)`: Converts any `ChangeNotifier` into a reactive `ComputedState<T>` factory (`RStateOf<ComputedState<T>>`).
+- `stateOfAsync(...)`: Converts a `Future` or `Stream` into a reactive `ComputedState<T>` factory (`RStateOf<ComputedState<T>>`).
+- `stateOfAsyncData(...)`: Converts a `Future` or `Stream` into a reactive `ComputedState<AsyncData<T>>` factory (`RStateOf<ComputedState<AsyncData<T>>>`).
 
-### AsyncDataStateExt Extensions
+### AsyncDataStateExt & BaseAsyncDataStateExt Extensions
 
-Convenient extensions on `RState<AsyncData<T>>`:
+Convenient extensions on `BaseState<AsyncData<T>>` and `RState<AsyncData<T>>`:
 
-- **State Checkers**: `isLoading`, `isError`, `isData`, `hasData`, `data`, `dataOrNull`, `error`, `stackTrace`.
-- **State Mutators**: `toLoading()`, `toData(T data)`, `toError(Object error, [StackTrace? st])`, `toDataLoading()`, `toDataLoadingRaw(T data)`, `toDataError(Object error, [StackTrace? st])`, `toDataErrorRaw(T data, Object error, [StackTrace? st])`.
+- **State Checkers (`BaseAsyncDataStateExt` on `BaseState<AsyncData<T>>`)**: `isLoading`, `isError`, `isData`, `hasData`, `data`, `dataOrNull`, `error`, `stackTrace` (works on `RState`, `ComputedState` from `stateOfAsyncData`, and `RefreshableState`).
+- **State Mutators (`AsyncDataStateExt` on `RState<AsyncData<T>>`)**: `toLoading()`, `toData(T data)`, `toError(Object error, [StackTrace? st])`, `toDataLoading()`, `toDataLoadingRaw(T data)`, `toDataError(Object error, [StackTrace? st])`, `toDataErrorRaw(T data, Object error, [StackTrace? st])`.
 
 ### Refreshable & Paginated States
 
 - **`RefreshableState<T>`**: Manages refreshable async data with `refreshData()`, `reloadData()`, and `autoLoad`.
 - **`RefreshablePagerState<T, K, Pager>`**: Manages paginated data with `loadNextPage()`, `refreshData()`, and `reloadData()`.
 - **Usage**: Use `stateOf(stateOfRefreshable(...))` in ViewModels and `rememberState(stateOfRefreshable(...))` in Widgets.
+- **Dependency Tracking**: `reloader` / `pageLoader` run untracked and do **not** automatically subscribe to states read inside them. To automatically trigger refresh/reload when dependent states change, pass `autoRefreshEffect` or `autoReloadEffect` to `stateOfRefreshable` / `stateOfRefreshablePager`.
 
 ---
 
@@ -289,12 +288,16 @@ Convenient extensions on `RState<AsyncData<T>>`:
 | `stateOfValue(value)`                | `Function`     | Top-level factory function creating a mutable `RState` (`RStateOf<RState<T>>`).                                                         |
 | `stateOfComputation(computer)`       | `Function`     | Top-level factory function creating a read-only `ComputedState` (`RStateOf<ComputedState<T>>`).                                         |
 | `stateOfMutableComputation(computer)`| `Function`     | Top-level factory function creating a mutable `RState` from a computation.                                                             |
+| `stateOfChangeNotifier(cn, computer)`| `Function`     | Converts a `ChangeNotifier` into a read-only `ComputedState` factory (`RStateOf<ComputedState<T>>`).                                  |
+| `stateOfAsync(...)`                  | `Function`     | Converts a `Future` or `Stream` into a `ComputedState<T>` factory (`RStateOf<ComputedState<T>>`).                                      |
+| `stateOfAsyncData(...)`              | `Function`     | Converts a `Future` or `Stream` into a `ComputedState<AsyncData<T>>` factory (`RStateOf<ComputedState<AsyncData<T>>>`).                |
 | `stateOf(stateOf)`                   | `ViewModel`    | Instantiates and binds an `RStateOf<S>` within the ViewModel's lifecycle.                                                             |
 | `useEffect(action)`                  | `ViewModel`    | Registers a lifecycle-aware reactive side-effect in the ViewModel.                                                                    |
 | `rememberState(stateOf)`             | `BuildContext` | Remembers and binds a reactive state in the widget tree.                                                                               |
 | `listenReactiveState(state)`         | `BuildContext` | Watches a single state and returns its value (triggers rebuild). Alias: `listenRawState`.                                              |
 | `listenReactiveStates(computer)`     | `BuildContext` | Watches multiple states accessed inside the callback (triggers rebuild).                                                               |
-| `AsyncDataStateExt`                  | `Extension`    | Convenience methods on `RState<AsyncData<T>>` for checking and mutating async states.                                                  |
+| `BaseAsyncDataStateExt`              | `Extension`    | Read-only `AsyncData` getters (`isLoading`, `hasData`, `dataOrNull`, etc.) on `BaseState<AsyncData<T>>`.                               |
+| `AsyncDataStateExt`                  | `Extension`    | Mutation helpers (`toLoading`, `toData`, `toDataLoading`, etc.) on `RState<AsyncData<T>>`.                                            |
 | `RefreshableState`                   | `Class`        | Reactive state class for refreshable async data with `refreshData()`, `reloadData()`, and `autoLoad`.                                   |
 | `RefreshablePagerState`              | `Class`        | Reactive state class for paginated refreshable data.                                                                                   |
 | `stateOfRefreshable(reloader)`       | `Function`     | Top-level factory function creating a `RefreshableState` (`RStateOf<RefreshableState<T>>`).                                             |

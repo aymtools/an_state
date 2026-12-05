@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:an_async_data/an_async_data.dart';
 import 'package:an_state/an_state.dart';
 import 'package:cancellable/cancellable.dart';
@@ -7,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// 验证异步数据状态（加载中、数据成功、错误）的 getters 查询与突变方法的行为。
 void main() {
   group('AsyncDataStateExt', () {
-    
     /// 测试点 1：验证 getters 在 loading、data 和 error 状态下的正确性及安全访问边界
     test('Getters work correctly for loading, data, and error states', () {
       final state = RState<AsyncData<int>>(
@@ -171,8 +172,8 @@ void main() {
       expect(state.isError, isTrue);
     });
 
-    /// 测试点 7：验证 asStateOfAsyncData、stateOfAsyncDataLoading 和 stateOfAsyncData 工厂方法
-    test('asStateOfAsyncData, stateOfAsyncDataLoading, and stateOfAsyncData factories', () {
+    /// 测试点 7：验证 asStateOfAsyncData 和 stateOfAsyncDataLoading 工厂方法
+    test('asStateOfAsyncData and stateOfAsyncDataLoading factories', () {
       final cancellable = Cancellable();
 
       final s1 = 42.asStateOfAsyncData(cancellable);
@@ -183,9 +184,29 @@ void main() {
       expect(s2.isLoading, isTrue);
       expect(s2.hasData, isFalse);
 
-      final s3 = stateOfAsyncData<int>(100)(cancellable);
-      expect(s3.hasData, isTrue);
-      expect(s3.data, 100);
+      cancellable.cancel();
+    });
+
+    /// 测试点 8：验证 BaseAsyncDataStateExt 在 ComputedState<AsyncData<T>>（如 stateOfAsyncData）上可用
+    test('BaseAsyncDataStateExt works on ComputedState<AsyncData<T>>',
+        () async {
+      final cancellable = Cancellable();
+      final completer = Completer<int>();
+      final state =
+          stateOfAsyncData<int>(future: completer.future)(cancellable);
+
+      expect(state.isLoading, isTrue);
+      expect(state.hasData, isFalse);
+      expect(state.dataOrNull, isNull);
+
+      completer.complete(99);
+      await Future.delayed(Duration.zero);
+
+      expect(state.isLoading, isFalse);
+      expect(state.isData, isTrue);
+      expect(state.hasData, isTrue);
+      expect(state.data, 99);
+      expect(state.dataOrNull, 99);
 
       cancellable.cancel();
     });

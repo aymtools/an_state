@@ -7,23 +7,44 @@ Version `2.0.0` is a major architectural release featuring a complete, end-to-en
 
 ### 🚀 Key Improvements & New Features
 
-- **Streamlined State Initializers**: Introduced `.asStateOf` and `.asStateMutableOf` extension
-  getters on values and collections to cleanly instantiate `RStateOf` factories.
-- **Unified Factory Functions**: Added top-level factory builders `stateOf`, `stateMutableOf`,
-  `stateRefreshableOf`, and `stateRefreshablePagerOf` returning `RStateOf<S>`.
-- **ViewModel Lifecycle Binding**: Introduced `state(stateOf)` and `useEffect(action)` extensions on
-  `ViewModel` for seamless lifecycle-aware state scoping and side-effect management.
-- **Widget State Persistence**: Polished `rememberState(stateOf)` on `BuildContext` for Jetpack
-  Compose-like local state persistence.
+- **Streamlined State Initializers**: Introduced `.asStateOf`, `.asStateOfNullable`,
+  `.asStateOfAsyncData`, and `ValueNotifier.asStateOfMutable` extensions on values,
+  collections, and `ValueNotifier` to cleanly instantiate `RStateOf` factories.
+- **Unified Factory Functions**: Added top-level factory builders `stateOfValue`,
+  `stateOfComputation` (`stateOfComputed`), `stateOfMutableComputation`
+  (`stateOfMutableComputed`), `stateOfRefreshable`, `stateOfRefreshablePager`, `stateOfList`,
+  `stateOfMap`, `stateOfSet`, `stateOfNull` (`nullAsStateOf`), `stateOfAsyncDataLoading`,
+  `stateOfAsync`, `stateOfAsyncData`, and `stateOfChangeNotifier` returning `RStateOf<S>`.
+- **ViewModel Lifecycle Binding**: Unified `stateOf(stateOf)` and `useEffect(action)` extensions
+  on `ViewModel` for seamless lifecycle-aware state scoping and side-effect management.
+- **Widget State Persistence**: Enhanced `rememberState(stateOf, {onCreate, onDispose, listen, key})`
+  and `listenReactiveStates(computer, {key})` on `BuildContext` for Compose-like local state
+  persistence and observation.
+- **Refreshable & Pager Stability**: Fixed `RefreshablePagerState` `first` page tracking in
+  `pages`, non-mutating list updates in `loadNextPage()`, cancellation guards, `untracked`
+  isolation for `autoRefreshEffect` / `autoReloadEffect`, unified `AsyncData` error handling in
+  `loadNextPage()` (via `toDataError`), reference cleanup in `finally`, and `initialAllowNull`
+  support for nullable `RefreshableState<T>`.
+- **AsyncData & Error Handling Refinements**: Split read-only getters into
+  `BaseAsyncDataStateExt` on `BaseState<AsyncData<T>>` (enabling `isLoading`, `dataOrNull`, etc. on
+  `stateOfAsyncData`), added eager `onError` signature validation in `stateOfAsync` /
+  `stateOfAsyncData`, added `initialAllowNull` support in `stateOfAsyncData`, and forwarded
+  unhandled `stateOfAsync` errors to `Zone.current`.
 - **Comprehensive Chinese KDoc & Documentation**: Added thorough documentation and updated all code
   examples across the codebase and README.
 
 ### 🔨 Breaking Changes
 
-- Renamed and refactored core extension getters (e.g., replaced legacy `.asStateComputer` with
-  `.asStateOf` / `.asStateMutableOf`).
-- Streamlined refreshable state extensions, unifying instantiation through `stateRefreshableOf` and
-  `stateRefreshablePagerOf` top-level factory functions.
+- Replaced legacy `asNullableStateOf` with `.asStateOfNullable` and `ValueNotifier.asStateOf` /
+  `.asStateOfMutable`.
+- Removed redundant `asStateComputation`, `asNullableStateComputation`, `nullAsStateComputation`,
+  `expensiveComputation`, `valueNotifierComputation` (use `ValueNotifier.asStateOf` instead), and
+  `stateOfAsyncData(value)` (use `.asStateOfAsyncData` instead); refactored `asyncComputation`,
+  `asyncDataComputation`, and `changeNotifierComputation` into `stateOfAsync`, `stateOfAsyncData`,
+  and `stateOfChangeNotifier` returning `RStateOf`.
+- Removed `rememberRefreshableState`, `rememberRefreshablePagerState`, `stateRefreshableOf`, and
+  `stateRefreshablePagerOf`; unified instantiation through `stateOfRefreshable` and
+  `stateOfRefreshablePager` with `stateOf(...)` / `rememberState(...)`.
 - Stricter type constraints and improved null-safety across all state initializers and reactive
   builders.
 
