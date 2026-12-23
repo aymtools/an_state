@@ -1,4 +1,4 @@
-## 2.0.0-dev.2
+## 2.0.0
 
 ### ⚠️ Major Release / Complete API Redesign
 
